@@ -8,16 +8,16 @@ available.
 """
 
 import hashlib
-
 import streamlit as st
 
-from core import (
+from core.ai_coach import (
     AICoachError,
     AIGenerationError,
     AIRateLimitError,
     AIValidationError,
     generate_fitness_plan,
 )
+from core.validator import validate_plan, render_validation_report
 from database.crud import (
     add_goal,
     add_injury,
@@ -47,7 +47,7 @@ def _get_or_create_user(username: str, fitness_level: str, minutes_per_session: 
     )
 
 
-st.set_page_config(page_title="FitMind AI", page_icon="🏋️")
+st.set_page_config(page_title="FitMind AI", page_icon="🏋️", layout="wide")
 st.title("FitMind AI — Personal Fitness Coach")
 
 with st.form("profile_form"):
@@ -80,9 +80,14 @@ if submitted:
         }
 
         try:
-            with st.spinner("Generating your plan..."):
+            with st.spinner("Generating and validating your plan..."):
+                # 1. Generate via LLM
                 plan = generate_fitness_plan(api_key="", safe_profile=safe_profile)
+                
+                # 2. Run Deterministic Validator
+                validation_report = validate_plan(safe_profile, plan)
 
+            # 3. Database Persistence
             user_id = _get_or_create_user(username.strip(), fitness_level, int(minutes_per_session))
 
             for goal in goals_list:
@@ -95,22 +100,39 @@ if submitted:
 
             save_plan(user_id, plan)
 
-            st.success(f"Plan generated and saved for '{username}'.")
-            st.subheader(plan["week_goal"])
-            st.info(plan["safety_note"])
+            # 4. Rendering
+            if validation_report["verdict"] == "FAIL":
+                st.error("⚠️ Plan generated and saved, but the safety validator flagged critical issues.")
+            else:
+                st.success(f"Plan successfully generated and saved for '{username}'.")
+            
+            st.divider()
+            
+            # Render the Audit Report
+            render_validation_report(validation_report)
+            
+            st.divider()
+            
+            # Render the Workout Plan
+            st.subheader(f"🎯 Goal: {plan['week_goal']}")
+            st.info(f"💡 **Coach's Note:** {plan['safety_note']}")
+            
             for session in plan["sessions"]:
-                with st.expander(f"{session['day_of_week']} — {session['focus']} ({session['estimated_duration_minutes']} min)"):
+                with st.expander(f"📅 {session['day_of_week']} — {session['focus']} ({session['estimated_duration_minutes']} min)"):
                     for exercise in session["exercises"]:
                         st.markdown(
                             f"**{exercise['name']}** — {exercise['sets']} sets x {exercise['reps_or_duration']}\n\n"
                             f"_{exercise['notes']}_"
                         )
+                        st.divider()
 
         except AIRateLimitError as e:
             st.error(f"AI service busy, please try again shortly: {e}")
         except AIValidationError as e:
-            st.error(f"AI returned an invalid plan: {e}")
+            st.error(f"AI returned an invalid plan format: {e}")
         except AIGenerationError as e:
             st.error(f"Plan generation failed: {e}")
         except AICoachError as e:
             st.error(f"AI coach error: {e}")
+        except Exception as e:
+            st.error(f"An unexpected error occurred: {e}")
