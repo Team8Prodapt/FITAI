@@ -50,7 +50,8 @@ def _redact_text(text: str) -> str:
     text = re.sub(email_pattern, '[EMAIL REDACTED]', text)
     
     # Redact Phone Numbers (handles standard and international formats like +91)
-    phone_pattern = r'(\+?\d{1,3}[\s-]?)?\(?\d{3,5}\)?[\s.-]?\d{3,5}[\s.-]?\d{4,5}'
+    # Redact Phone Numbers (handles 7-15 digit numbers, international codes, and varied spacing)
+    phone_pattern = r'(?:(?:\+?\d{1,3}[\s.-]?)?\(?\d{3,5}\)?[\s.-]?\d{3,5}(?:[\s.-]?\d{3,5})?)'
     text = re.sub(phone_pattern, '[PHONE REDACTED]', text)
     
     # Redact standard 16-digit credit cards or Govt IDs
