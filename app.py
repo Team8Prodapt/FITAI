@@ -14,7 +14,7 @@ from core.ai_coach import (
     AIValidationError,
     generate_fitness_plan,
 )
-from core.security import hash_password, verify_password
+from core.security import hash_password, verify_password, redact_pii_from_dict
 from core.validator import validate_plan, render_validation_report
 from database.crud import (
     add_goal,
@@ -174,6 +174,7 @@ if submitted:
 
         try:
             with st.spinner("Generating and validating your plan..."):
+                safe_profile = redact_pii_from_dict(safe_profile)
                 plan = generate_fitness_plan(api_key="", safe_profile=safe_profile)
                 validation_report = validate_plan(safe_profile, plan)
 
