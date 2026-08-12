@@ -1,29 +1,97 @@
-# Core AI Coach Module (`core/ai_coach.py`)
+# FitMind AI — Adaptive Personal Fitness Coach
 
-This directory contains the AI engine for FitMind AI. It uses the official Google GenAI Python SDK (`google-genai`) to generate personalized weekly workout plans, adapt plans based on user feedback, and generate motivational coaching messages.
-
----
-
-## Files
-
-* `ai_coach.py`: Primary AI coach logic, prompt engineering, Gemini API client, fallback handling, and Pydantic validation schemas.
-* `__init__.py`: Package entrypoint exporting public functions and custom exceptions.
+FitMind AI generates personalized weekly workout plans using Google's Gemini API, adapts them based on user feedback, and stores user profiles and plans in Postgres (Neon).
 
 ---
 
-## Configuration & Environment Variables
+## Project Structure
 
-Create a `.env` file in the root of the project (never commit `.env` to Git):
-
-```env
-GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-3.6-flash
-GEMINI_FALLBACK_MODEL=gemini-2.5-flash
+```
+fitmind_ai/
+│
+├── .env                  # API Keys, DB credentials (never committed)
+├── .gitignore
+├── requirements.txt      # Dependencies
+├── app.py                # Streamlit dashboard & glue (in progress)
+│
+├── core/                 # Business logic & AI (no UI code)
+│   ├── __init__.py       # Exports public functions/exceptions
+│   ├── ai_coach.py       # Gemini API connection & Pydantic JSON schemas
+│   └── security.py       # JWT login, auth state, PII scrubbers (in progress)
+│
+├── database/             # Data layer (no LLM or UI code)
+│   ├── __init__.py
+│   ├── crud.py           # Postgres functions: create_user(), fetch_user(), save_plan(), etc.
+│   └── schema.sql         # Table definitions
+│
+└── docs/                 # Documentation (in progress)
+    ├── ARCHITECTURE.md
+    └── RUBRIC_MAP.md
 ```
 
+**Status:** `database/` and `core/ai_coach.py` are implemented and working. `app.py`, `core/security.py`, and `docs/` are in progress.
+
 ---
 
-## Quick Reference for Teammates (`app.py` integration)
+## Setup
+
+1. Create and activate a virtualenv, then install dependencies:
+   ```
+   pip install -r requirements.txt
+   ```
+   Note: `requirements.txt` currently lists `dotenv` and `psycopg2`. `core/ai_coach.py` additionally requires `pydantic` and `google-genai` — install these too until `requirements.txt` is updated.
+
+2. Create a `.env` file in the project root (never commit it):
+   ```env
+   # Database (Neon Postgres)
+   DB_HOST=your_neon_host
+   DB_PORT=5432
+   DB_NAME=fitness_coach
+   DB_USER=your_db_user
+   DB_PASSWORD=your_db_password
+
+   # Gemini
+   GEMINI_API_KEY=your_gemini_api_key_here
+   GEMINI_MODEL=gemini-3.6-flash
+   GEMINI_FALLBACK_MODEL=gemini-2.5-flash
+   ```
+
+3. Initialize the database schema:
+   ```python
+   from database.crud import get_connection
+
+   with open("database/schema.sql") as f:
+       schema = f.read()
+
+   conn = get_connection()
+   cur = conn.cursor()
+   cur.execute(schema)
+   conn.commit()
+   conn.close()
+   ```
+
+---
+
+## Database Layer (`database/`)
+
+Postgres (Neon) schema with four tables, defined in `schema.sql` and accessed via `crud.py`:
+
+* `users` — `id`, `username`, `password_hash`, `fitness_level`, `minutes_per_day`, `current_plan` (JSONB), `plan_updated_at`
+* `user_goals` — `user_id`, `goal`
+* `user_injuries` — `user_id`, `injury`, `notes`
+* `user_resources` — `user_id`, `resource`
+
+`crud.py` exposes: `get_connection()`, `create_user()`, `fetch_user()`, `fetch_user_by_id()`, `save_plan()`, `add_goal()`, `get_goals()`, `add_injury()`, `get_injuries()`, `add_resource()`, `get_resources()`.
+
+`create_user()` expects an already-hashed `password_hash` — hashing is handled by `core/security.py` (in progress), not by the database layer.
+
+---
+
+## Core AI Coach Module (`core/ai_coach.py`)
+
+Uses the official Google GenAI Python SDK (`google-genai`) to generate personalized weekly workout plans, adapt plans based on user feedback, and generate motivational coaching messages. Does not connect to the DB, handle authentication, or import Streamlit — those are handled by `database/`, `core/security.py`, and `app.py` respectively.
+
+### Quick Reference (`app.py` integration)
 
 ```python
 from core import (
@@ -64,9 +132,9 @@ motivation = generate_motivation(
 )
 ```
 
----
+> **Note:** `ai_coach.py`'s `safe_profile` uses `minutes_per_session`, while the `users` table stores `minutes_per_day`. When wiring `app.py`, map the DB field to `minutes_per_session` explicitly — they are not interchangeable field names.
 
-## Output Data Schemas (`FitnessPlan`)
+### Output Data Schema (`FitnessPlan`)
 
 All returned plans conform to the following Pydantic schema structure:
 
@@ -92,9 +160,7 @@ All returned plans conform to the following Pydantic schema structure:
 }
 ```
 
----
-
-## Exception Handling
+### Exception Handling
 
 Catch these exceptions in `app.py` for user-friendly UI error messages:
 
