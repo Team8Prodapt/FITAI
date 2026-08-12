@@ -73,7 +73,7 @@ class AIValidationError(AICoachError):
 # CONSTANTS & DEFAULTS
 # ============================================================================
 
-DEFAULT_PRIMARY_MODEL = "gemini-3.6-flash"
+DEFAULT_PRIMARY_MODEL = "gemini-2.5-flash"
 
 SYSTEM_INSTRUCTION = """You are FitMind AI, an AI-powered personal fitness planning assistant.
 Your task is to generate realistic, effective, highly personalized, and safe fitness plans tailored strictly to the user's fitness level, goals, available equipment, time constraints, schedule availability, and physical limitations or injuries.
