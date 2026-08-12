@@ -17,6 +17,13 @@ import logging
 import os
 from typing import Any, Dict, List, Optional
 
+# Load environment variables from .env if python-dotenv is installed
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
 # Setup logger (no secrets logged)
 logger = logging.getLogger("fitmind.ai_coach")
 
