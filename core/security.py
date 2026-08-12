@@ -45,18 +45,17 @@ def _redact_text(text: str) -> str:
     if not text or not isinstance(text, str):
         return text
 
-    # Redact Emails
+    # 1. Redact Emails (Very specific)
     email_pattern = r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+'
     text = re.sub(email_pattern, '[EMAIL REDACTED]', text)
     
-    # Redact Phone Numbers (handles standard and international formats like +91)
-    # Redact Phone Numbers (handles 7-15 digit numbers, international codes, and varied spacing)
-    phone_pattern = r'(?:(?:\+?\d{1,3}[\s.-]?)?\(?\d{3,5}\)?[\s.-]?\d{3,5}(?:[\s.-]?\d{3,5})?)'
-    text = re.sub(phone_pattern, '[PHONE REDACTED]', text)
-    
-    # Redact standard 16-digit credit cards or Govt IDs
+    # 2. Redact Govt IDs & Credit Cards FIRST (Very specific)
     id_pattern = r'\b(?:\d[ -]*?){12,16}\b'
     text = re.sub(id_pattern, '[ID/CARD REDACTED]', text)
+
+    # 3. Redact Phone Numbers LAST (Broader pattern)
+    phone_pattern = r'(?:(?:\+?\d{1,3}[\s.-]?)?\(?\d{3,5}\)?[\s.-]?\d{3,5}(?:[\s.-]?\d{3,5})?)'
+    text = re.sub(phone_pattern, '[PHONE REDACTED]', text)
     
     return text
 
