@@ -1,2 +1,5 @@
 dotenv
-psycopg2 
+psycopg2
+pydantic
+google-genai
+streamlit
